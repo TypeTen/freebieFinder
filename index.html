@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Freebie Finder</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>Freebie Finder</h1>
+      <p class="subtitle">Free games and loot from across the stores, all in one place</p>
+    </div>
+    <div class="top-actions">
+      <span id="updated" class="muted"></span>
+      <button id="refresh" class="btn" type="button" title="Check for the latest data">
+        <span class="refresh-icon" aria-hidden="true">↻</span> Refresh
+      </button>
+    </div>
+  </header>
+
+  <section class="summary" id="summary" aria-live="polite"></section>
+
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+
+  <section class="toolbar">
+    <input id="search" type="search" placeholder="Search titles…" autocomplete="off" aria-label="Search titles">
+    <select id="sort" aria-label="Sort order">
+      <option value="ending">Ending soonest</option>
+      <option value="newest">Newest first</option>
+      <option value="worth">Highest value</option>
+      <option value="title">A–Z</option>
+    </select>
+    <label class="toggle"><input type="checkbox" id="hideClaimed"> Hide claimed</label>
+    <div class="chips" id="stores" aria-label="Filter by store"></div>
+  </section>
+
+  <main>
+    <div id="grid" class="grid"></div>
+    <p id="empty" class="empty" hidden></p>
+  </main>
+
+  <footer class="sources" id="sources"></footer>
+
+  <template id="card-tpl">
+    <article class="card">
+      <a class="thumb" target="_blank" rel="noopener">
+        <img loading="lazy" alt="">
+        <span class="store-pill"></span>
+        <span class="badge-new" hidden>NEW</span>
+      </a>
+      <div class="body">
+        <h3 class="title"><a target="_blank" rel="noopener"></a></h3>
+        <div class="meta">
+          <span class="price"></span>
+          <span class="timer"></span>
+        </div>
+        <p class="desc"></p>
+        <ul class="rewards"></ul>
+        <div class="actions">
+          <a class="btn primary get" target="_blank" rel="noopener">Get it</a>
+          <button class="btn claim" type="button"></button>
+          <a class="more muted" target="_blank" rel="noopener" hidden></a>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
