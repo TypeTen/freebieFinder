@@ -1,14 +1,14 @@
 # Freebie Finder
 
 A dashboard that collects currently-free games and loot from several sources, so you don't have to
-check each store yourself. It's built with Vite and deployed on Vercel: a static page plus one
-serverless function, `/api/freebies`.
+check each store yourself. It's built with Vite and deployed on Vercel at freebies.23.zone: a static
+page plus two serverless functions, `/api/freebies` and `/api/preferences`.
 
 ## Develop
 
 ```sh
 pnpm install
-pnpm dev        # http://localhost:5173, with /api/freebies served by the dev server
+pnpm dev        # http://localhost:3000, with api/ served by the dev server
 pnpm build      # static site goes to dist/
 ```
 
@@ -26,6 +26,8 @@ Environment variables (Project → Settings → Environment Variables; for local
 | Variable              | Default | Purpose                                                        |
 | --------------------- | ------- | -------------------------------------------------------------- |
 | `DROPSALERTS_API_KEY` | —       | **Recommended.** Free key for the Twitch drops source (see below) |
+| `DATABASE_URL`        | —       | Pooled connection string for the shared *.23.zone app-data Neon database |
+| `AUTH_BASE_URL`       | `https://23.zone` | Where accounts live (`http://localhost:5173` when running 23.zone locally) |
 | `COUNTRY`             | `GB`    | Store region (e.g. `US`, `DE`)                                 |
 | `CURRENCY`            | `GBP`   | Currency for GOG prices (e.g. `USD`, `EUR`)                    |
 | `CACHE_MINUTES`       | `15`    | How long a warm function instance reuses a source's results   |
@@ -50,6 +52,41 @@ The function's response carries `Cache-Control: s-maxage=900, stale-while-revali
 Vercel's CDN serves most visitors without calling any store. If a source failed, the response is
 cached for only 2 minutes so it recovers quickly. Warm function instances also keep each source's
 last good result in memory, and use it if that source starts failing.
+
+## Accounts and saved settings
+
+Accounts are handled by 23.zone (see `docs/auth-for-subdomain-apps.md` in the TypeTen/23 repo).
+This app has no auth library or auth tables. `lib/auth.js` `getUser(request)` forwards the
+browser's cookie header to `${AUTH_BASE_URL}/api/auth/get-session`.
+
+- Anyone can hide stores with the store buttons. Logged out, the choice is kept in the browser.
+- Logged in, it's saved to the account through `PUT /api/preferences`. The user id always comes
+  from `getUser`, never from the request (401 when logged out). Responses are `private, no-store`.
+- On a first login, choices made while logged out are uploaded. After that, the account's saved list
+  wins.
+- Logins only work on real `*.23.zone` hosts, because the cookie is scoped to `.23.zone`. Vercel
+  `*.vercel.app` preview URLs always look logged out.
+- `https://freebies.23.zone` must be listed in `AUTH_TRUSTED_ORIGINS` in the 23.zone Vercel
+  project, or login/logout won't redirect back here.
+
+### Database
+
+Tables live in the `freebies` Postgres schema of the shared app-data database. Drizzle only sees
+that schema (`schemaFilter`), and its migrations table is `freebies.__drizzle_migrations`.
+
+| Command            | Does                                                          |
+| ------------------ | ------------------------------------------------------------- |
+| `pnpm db:generate` | Write a new SQL migration after editing `lib/db/schema.js`    |
+| `pnpm db:migrate`  | Apply pending migrations to `DATABASE_URL`                    |
+
+Builds don't migrate the database, since it is shared. After adding a migration, apply it yourself:
+`DATABASE_URL='<pooled connection string>' pnpm db:migrate`. drizzle-kit creates the schema
+before running migrations, so a newly generated first migration's `CREATE SCHEMA` needs
+`IF NOT EXISTS` (already done for `0000`).
+
+Local dev: run 23.zone locally (`pnpm dev` there, on port 5173) and put `AUTH_BASE_URL=http://localhost:5173`
+and a `DATABASE_URL` in this app's `.env.local`. Cookies ignore ports, so a login on
+localhost:5173 also counts on localhost:3000.
 
 ## Sources
 
@@ -81,7 +118,8 @@ When the same game comes from a store's own feed and from GamerPower, the store'
 - **NEW** badges for anything that appeared since your last visit
 - **Mark claimed** to grey items out, or hide them with "Hide claimed". This is stored in the
   visitor's browser.
-- Filter by store, search, and sort by ending soonest, newest, value or name
+- Hide stores (saved to your 23.zone account when logged in), search, and sort by ending soonest,
+  newest, value or name
 
 ## Layout
 
@@ -89,6 +127,9 @@ When the same game comes from a store's own feed and from GamerPower, the store'
 index.html           Page shell (Vite entry)
 src/                 Dashboard code and styles
 api/freebies.js      Vercel function: GET /api/freebies
+api/preferences.js   Vercel function: GET/PUT /api/preferences (saved hidden stores)
+lib/auth.js          getUser(request) via 23.zone get-session
+lib/db/              Drizzle schema, client and migrations (schema `freebies`)
 lib/freebies.js      Aggregation: per-source memory cache, de-duplication, config
 lib/sources/*.js     One module per source, each exporting meta + fetchItems(config)
 vite.config.js       Vite config, plus the dev-server bridge for api/

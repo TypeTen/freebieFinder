@@ -8,12 +8,19 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
   },
   "engines": {
     "node": ">=20.19"
   },
   "devDependencies": {
+    "drizzle-kit": "^0.31.11",
     "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^4.3.0"
   }
 }

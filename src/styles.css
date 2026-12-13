@@ -88,8 +88,21 @@ a { color: inherit; }
   background: var(--panel); border: 1px solid var(--line); color: var(--muted);
   border-radius: 99px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer;
 }
-.chip[aria-pressed="true"] { color: var(--text); border-color: var(--c, var(--accent)); background: color-mix(in srgb, var(--c, var(--accent)) 16%, var(--panel)); }
+.chip[aria-pressed="true"] { color: var(--text); border-color: color-mix(in srgb, var(--c, var(--accent)) 55%, var(--line)); }
+.chip[aria-pressed="false"] { text-decoration: line-through; opacity: .55; }
+.chip[aria-pressed="false"] i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.chip:hover { opacity: 1; }
 .chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--muted)); }
+.chip-action {
+  background: none; border: 0; padding: 4px 6px; font: inherit; font-size: 13px;
+  color: var(--muted); text-decoration: underline; cursor: pointer;
+}
+.chip-action:hover { color: var(--text); }
+.save-status { margin-left: auto; align-self: center; font-size: 13px; color: var(--muted); }
+.save-status.error { color: var(--warn); }
+.save-status a, .account a { color: var(--accent); }
+.account { display: inline-flex; align-items: center; gap: 4px; }
+.account a.btn { color: var(--text); }
 
 /* Grid + cards */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }

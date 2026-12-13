@@ -2,6 +2,7 @@ import './styles.css';
 
 const $ = (sel) => document.querySelector(sel);
 const API_URL = `${import.meta.env.BASE_URL}api/freebies`;
+const PREFS_URL = `${import.meta.env.BASE_URL}api/preferences`;
 
 const STORE_COLORS = {
   'Epic Games': '#e7e7e7',
@@ -47,7 +48,20 @@ const firstVisit = storedSeen === null;
 const seen = new Set(storedSeen ?? []);
 const newIds = new Set();
 
-const state = { data: null, stores: new Set(), query: '' };
+const state = { data: null, query: '' };
+
+// Stores hidden on every tab. Kept in localStorage for everyone; for logged-in
+// users the server copy (api/preferences) wins and changes are saved back to it.
+const hidden = new Set(store.get('hiddenStores', []));
+// Whether the local list is a copy of an account's saved list (vs. made while logged out).
+let hiddenFromAccount = store.get('hiddenFromAccount', false);
+
+const account = {
+  status: 'unknown', // unknown | out | in | error
+  user: null,
+  authBaseUrl: 'https://23.zone',
+  save: 'idle', // idle | saving | saved | error
+};
 
 // ---------- helpers ----------
 const time = (s) => (s ? Date.parse(s) : NaN);
@@ -105,13 +119,14 @@ function sortItems(items, tab) {
 function savePrefs() { store.set('prefs', prefs); }
 
 // ---------- rendering ----------
-function tabItems(tabId) {
+function tabItems(tabId, { includeHidden = false } = {}) {
   const tab = TABS.find((t) => t.id === tabId);
-  return state.data ? state.data.items.filter(tab.match) : [];
+  if (!state.data) return [];
+  return state.data.items.filter((i) => tab.match(i) && (includeHidden || !hidden.has(i.store)));
 }
 
 function renderSummary() {
-  const items = state.data?.items ?? [];
+  const items = (state.data?.items ?? []).filter((i) => !hidden.has(i.store));
   const open = items.filter((i) => i.status === 'active' && !claimed.has(i.id));
   const games = open.filter((i) => i.kind === 'game');
   const soon = open.filter((i) => i.kind !== 'drop' && i.endsAt && time(i.endsAt) - Date.now() < 2 * 864e5);
@@ -157,7 +172,6 @@ function renderTabs() {
     }
     btn.onclick = () => {
       prefs.tab = t.id;
-      state.stores.clear();
       savePrefs();
       history.replaceState(null, '', `#${t.id}`);
       render();
@@ -170,12 +184,20 @@ function renderStoreChips(items) {
   const counts = new Map();
   for (const i of items) counts.set(i.store, (counts.get(i.store) ?? 0) + 1);
   const stores = [...counts].sort((a, b) => b[1] - a[1]);
-  $('#stores').replaceChildren(...(stores.length > 1 ? stores : []).map(([name, n]) => {
+  const anyHidden = stores.some(([name]) => hidden.has(name));
+  const box = $('#stores');
+  if (stores.length < 2 && !anyHidden) {
+    box.replaceChildren();
+    return;
+  }
+
+  const chips = stores.map(([name, n]) => {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'chip';
     chip.style.setProperty('--c', STORE_COLORS[name] ?? '#8b93a3');
-    chip.setAttribute('aria-pressed', String(state.stores.has(name)));
+    chip.setAttribute('aria-pressed', String(!hidden.has(name)));
+    chip.title = hidden.has(name) ? `Show ${name}` : `Hide ${name}`;
     chip.innerHTML = '<i></i>';
     chip.append(`${name} `);
     const c = document.createElement('span');
@@ -183,11 +205,86 @@ function renderStoreChips(items) {
     c.textContent = n;
     chip.append(c);
     chip.onclick = () => {
-      state.stores.has(name) ? state.stores.delete(name) : state.stores.add(name);
-      render();
+      hidden.has(name) ? hidden.delete(name) : hidden.add(name);
+      hiddenChanged();
     };
     return chip;
-  }));
+  });
+
+  const bulk = (label, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip-action';
+    b.textContent = label;
+    b.onclick = () => { fn(); hiddenChanged(); };
+    return b;
+  };
+  const actions = [];
+  if (anyHidden) actions.push(bulk('Show all', () => stores.forEach(([name]) => hidden.delete(name))));
+  if (stores.some(([name]) => !hidden.has(name))) {
+    actions.push(bulk('Hide all', () => stores.forEach(([name]) => hidden.add(name))));
+  }
+
+  const status = document.createElement('span');
+  status.className = 'save-status';
+  renderSaveStatus(status);
+
+  box.replaceChildren(...chips, ...actions, status);
+}
+
+/** "Saved to your account" / "Saving…" / "Log in to save" next to the store chips. */
+function renderSaveStatus(el) {
+  el.replaceChildren();
+  if (account.status === 'in') {
+    const text = {
+      idle: 'Hidden stores are saved to your account',
+      saving: 'Saving…',
+      saved: '✓ Saved to your account',
+      error: "Couldn't save. Your changes are kept on this device for now.",
+    }[account.save];
+    el.textContent = text;
+    el.classList.toggle('error', account.save === 'error');
+    if (account.save === 'error') {
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'chip-action';
+      retry.textContent = 'Retry';
+      retry.onclick = () => saveHidden();
+      el.append(' ', retry);
+    }
+  } else if (account.status === 'out') {
+    el.append('Hidden stores are only remembered on this device. ');
+    const a = document.createElement('a');
+    a.href = authLink('login');
+    a.textContent = 'Log in to save';
+    el.append(a);
+  } else if (account.status === 'error') {
+    el.textContent = "Couldn't reach your account. Changes are kept on this device.";
+  }
+}
+
+function authLink(action) {
+  return `${account.authBaseUrl}/${action}?redirect=${encodeURIComponent(window.location.href)}`;
+}
+
+function renderAccount() {
+  const el = $('#account');
+  el.replaceChildren();
+  if (account.status === 'in') {
+    const who = document.createElement('span');
+    who.className = 'muted';
+    who.textContent = `Signed in as ${account.user?.name || 'you'}`;
+    const out = document.createElement('a');
+    out.href = authLink('logout');
+    out.textContent = 'Log out';
+    el.append(who, ' · ', out);
+  } else if (account.status === 'out' || account.status === 'error') {
+    const login = document.createElement('a');
+    login.className = 'btn';
+    login.href = authLink('login');
+    login.textContent = 'Log in to save';
+    el.append(login);
+  }
 }
 
 function buildCard(item) {
@@ -300,12 +397,13 @@ function renderSources() {
 function render() {
   renderSummary();
   renderTabs();
-  const items = tabItems(prefs.tab);
-  renderStoreChips(items);
+  renderAccount();
+  const all = tabItems(prefs.tab, { includeHidden: true });
+  const items = all.filter((i) => !hidden.has(i.store));
+  renderStoreChips(all);
 
   const q = state.query.trim().toLowerCase();
   const visible = sortItems(items.filter((i) =>
-    (!state.stores.size || state.stores.has(i.store)) &&
     (!prefs.hideClaimed || !claimed.has(i.id)) &&
     (!q || i.title.toLowerCase().includes(q) || i.store.toLowerCase().includes(q)),
   ), prefs.tab);
@@ -315,7 +413,9 @@ function render() {
   empty.hidden = visible.length > 0;
   empty.textContent = !state.data
     ? 'Loading freebies…'
-    : items.length
+    : all.length && !items.length
+      ? 'Every store on this tab is hidden. Use the store buttons above to show some again.'
+      : items.length
       ? 'Nothing matches your filters.'
       : 'Nothing here right now. Check back later!';
   renderSources();
@@ -352,6 +452,85 @@ async function load() {
   }
 }
 
+// ---------- account (23.zone login) ----------
+function hiddenChanged() {
+  store.set('hiddenStores', [...hidden]);
+  render();
+  if (account.status === 'in') scheduleSave();
+}
+
+let saveTimer;
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  account.save = 'saving';
+  saveTimer = setTimeout(saveHidden, 600); // batch quick successive clicks
+}
+
+async function saveHidden() {
+  clearTimeout(saveTimer);
+  account.save = 'saving';
+  render();
+  try {
+    const res = await fetch(PREFS_URL, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ hiddenStores: [...hidden] }),
+    });
+    if (res.status === 401) {
+      // Logged out elsewhere: fall back to this device only.
+      account.status = 'out';
+      account.user = null;
+      account.save = 'idle';
+    } else if (!res.ok) {
+      throw new Error(`Server returned ${res.status}`);
+    } else {
+      account.save = 'saved';
+      hiddenFromAccount = true;
+      store.set('hiddenFromAccount', true);
+    }
+  } catch (err) {
+    console.warn('Saving hidden stores failed:', err);
+    account.save = 'error';
+  }
+  render();
+}
+
+async function loadAccount() {
+  try {
+    const res = await fetch(PREFS_URL, { credentials: 'same-origin', cache: 'no-store' });
+    const data = await res.json().catch(() => ({}));
+    if (data.authBaseUrl) account.authBaseUrl = data.authBaseUrl;
+    if (!res.ok) throw new Error(data.error || `Server returned ${res.status}`);
+
+    if (!data.user) {
+      account.status = 'out';
+    } else {
+      account.status = 'in';
+      account.user = data.user;
+      if (data.saved) {
+        // The account's saved list wins over whatever this device had.
+        hidden.clear();
+        for (const s of data.hiddenStores) hidden.add(s);
+        store.set('hiddenStores', [...hidden]);
+        hiddenFromAccount = true;
+        store.set('hiddenFromAccount', true);
+      } else if (hidden.size && !hiddenFromAccount) {
+        // First login: keep the choices made while logged out by saving them.
+        await saveHidden();
+      } else if (hiddenFromAccount) {
+        // This device's list belongs to another account; start this one clean.
+        hidden.clear();
+        store.set('hiddenStores', []);
+      }
+    }
+  } catch (err) {
+    console.warn('Checking login failed:', err);
+    account.status = 'error';
+  }
+  render();
+}
+
 // ---------- wiring ----------
 $('#sort').value = prefs.sort;
 $('#hideClaimed').checked = prefs.hideClaimed;
@@ -362,5 +541,6 @@ $('#refresh').onclick = () => load();
 
 render();
 load();
+loadAccount();
 setInterval(render, 60_000);            // keep countdowns ticking
 setInterval(load, 30 * 60_000); // pick up new freebies
