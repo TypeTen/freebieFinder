@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- ⧆ squared asterisk, in the same style as the other *.23.zone app icons -->
+<svg viewBox="0 0 64 64" version="1.1" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="g" x1="3.5" y1="3.6" x2="61.1" y2="60.6" gradientUnits="userSpaceOnUse">
+      <stop offset="0.2" stop-color="#00e6ff" />
+      <stop offset="0.8" stop-color="#ff2ecb" />
+    </linearGradient>
+    <linearGradient id="star" x1="21" y1="21" x2="43" y2="43" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1fbf84" />
+      <stop offset="1" stop-color="#8dffcf" />
+    </linearGradient>
+    <rect id="ring" x="8.5" y="8.5" width="47" height="47" rx="6" fill="none" stroke-width="5" />
+    <!-- Bevel: the ring minus a copy of itself nudged 0.6px, leaving a thin edge sliver -->
+    <mask id="hi" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <use href="#ring" stroke="#fff" />
+      <use href="#ring" stroke="#000" transform="translate(0.6 0.6)" />
+    </mask>
+    <mask id="lo" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <use href="#ring" stroke="#fff" />
+      <use href="#ring" stroke="#000" transform="translate(-0.6 -0.6)" />
+    </mask>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0a0b12" />
+  <use href="#ring" stroke="url(#g)" />
+  <use href="#ring" stroke="#fff" stroke-opacity="0.6" mask="url(#hi)" />
+  <use href="#ring" stroke="#000" stroke-opacity="0.45" mask="url(#lo)" />
+  <!-- Six-armed asterisk: a vertical bar and two bars at ±60° -->
+  <path
+    d="M32 19.5V44.5M21.17 25.75 42.83 38.25M21.17 38.25 42.83 25.75"
+    fill="none"
+    stroke="url(#star)"
+    stroke-width="4.4"
+    stroke-linecap="round" />
+</svg>

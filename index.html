@@ -4,7 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Freebie Finder</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#0a0b12">
 </head>
 <body>
   <header class="top">
@@ -31,7 +35,7 @@
       <option value="ending">Ending soonest</option>
       <option value="newest">Newest first</option>
       <option value="worth">Highest value</option>
-      <option value="title">A–Z</option>
+      <option value="title">A-Z</option>
     </select>
     <label class="toggle"><input type="checkbox" id="hideClaimed"> Hide claimed</label>
     <div class="chips" id="stores" aria-label="Show or hide stores"></div>
@@ -43,6 +47,7 @@
   </main>
 
   <footer class="sources" id="sources"></footer>
+  <footer class="sources">⧆ ◦ C.B. 2026</footer>
 
   <template id="card-tpl">
     <article class="card">
